@@ -3,6 +3,7 @@ Tests for geomath.py - geographic calculations and unit conversions.
 """
 
 import pytest
+
 import geomath
 
 

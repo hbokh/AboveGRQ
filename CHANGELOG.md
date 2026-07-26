@@ -1,5 +1,10 @@
 # Changelog
 
+## 20260726
+
+- `screenshot.py`: updated options
+- Update ruff in pre-commit with improved formatting
+
 ## 20260130
 
 - Move Bluesky credentials out of config.ini --> .envrc

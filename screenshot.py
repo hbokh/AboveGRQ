@@ -6,19 +6,22 @@
 # edit by simon@sandm.co.uk to use Chromedriver
 # edit by scott@ladewig.com to work for either Selenium 4.3.0+ or older version originally used
 # edit by hbokh
-#  - to use geckodriver
-#  - DesiredCapabilities.FIREFOX is deprecated in Selenium 4.3.0+
+# - to use geckodriver
+# - DesiredCapabilities.FIREFOX is deprecated in Selenium 4.3.0+
+# - Fixed Nimbus experiment errors and PrivateBrowsingUtils errors (2026)
 
 import time
-from selenium import webdriver
-from selenium.common import exceptions as seleniumexceptions
-from selenium.webdriver.support.wait import WebDriverWait
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
 from configparser import ConfigParser
 
-import util
+from selenium import webdriver
+from selenium.common import exceptions as seleniumexceptions
+from selenium.webdriver.common.by import By
+from selenium.webdriver.firefox.service import Service
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.wait import WebDriverWait
+
 import datasource
+import util
 
 # Read the configuration file for this application.
 parser = ConfigParser()
@@ -33,11 +36,35 @@ request_timeout = int(parser.get("aboveme", "request_timeout"))
 driver_path = parser.get("apps", "driver_path")
 browser_path = parser.get("apps", "browser_path")
 
-# Using geckodriver
+# Using geckodriver with enhanced options to suppress console errors
 options = webdriver.FirefoxOptions()
 options.add_argument("--headless")
 
-#  Check for Crop settings
+# Fix for Nimbus experiment "unknown featureId" console errors
+# Disable all experiment-related features to suppress error messages
+options.set_preference("app.normandy.enabled", False)
+options.set_preference("app.normandy.api_url", "")
+options.set_preference("app.shield.optoutstudies.enabled", False)
+options.set_preference("nimbus.debug", False)
+
+# Disable telemetry and data reporting to reduce console noise
+options.set_preference("datareporting.healthreport.uploadEnabled", False)
+options.set_preference("datareporting.policy.dataSubmissionEnabled", False)
+options.set_preference("toolkit.telemetry.enabled", False)
+options.set_preference("toolkit.telemetry.unified", False)
+options.set_preference("browser.ping-centre.telemetry", False)
+
+# Suppress console logging to reduce error output
+options.set_preference("devtools.console.stdout.content", False)
+
+# Additional preferences to prevent PrivateBrowsingUtils errors
+options.set_preference("browser.privatebrowsing.autostart", False)
+
+# Suppress specific Firefox warnings and errors in automation
+options.set_preference("browser.tabs.remote.autostart", True)
+options.set_preference("browser.tabs.remote.autostart.2", True)
+
+# Check for Crop settings
 if parser.has_section("crop"):
     do_crop = parser.getboolean("crop", "do_crop")
     crop_x = parser.getint("crop", "crop_x")
@@ -46,8 +73,9 @@ if parser.has_section("crop"):
     crop_height = parser.getint("crop", "crop_height")
     if do_crop:
         try:
-            from PIL import Image
             from io import BytesIO
+
+            from PIL import Image
 
             print("Will crop")
         except ImportError:
@@ -60,7 +88,29 @@ else:
 g_request_timeout = float(parser.get("aboveme", "request_timeout"))
 
 
-class AircraftDisplay(object):
+def create_firefox_driver():
+    """
+    Helper function to create a Firefox WebDriver instance with consistent settings.
+    This centralizes the driver creation and ensures all instances use the same preferences.
+    """
+    # Create service object if driver_path is specified
+    service = None
+    if driver_path and driver_path.strip():
+        service = Service(executable_path=driver_path)
+
+    # Create driver with or without service
+    if service:
+        browser = webdriver.Firefox(service=service, options=options)
+    else:
+        browser = webdriver.Firefox(options=options)
+
+    browser.set_window_size(aboveme_image_width, aboveme_image_height)
+    browser.set_page_load_timeout(15)
+
+    return browser
+
+
+class AircraftDisplay:
     def __init__(self, url):
         self.url = url
         self.browser = None
@@ -70,7 +120,8 @@ class AircraftDisplay(object):
         raise NotImplementedError
 
     def reload(self):
-        self.browser.quit()
+        if self.browser:
+            self.browser.quit()
         self.browser = None
         self.loadmap()
 
@@ -81,16 +132,16 @@ class AircraftDisplay(object):
         """
         if do_crop:
             print("Cropping screenshot")
-            #  Grab screenshot rather than saving
+            # Grab screenshot rather than saving
             im = self.browser.get_screenshot_as_png()
             im = Image.open(BytesIO(im))
 
-            #  Crop to specifications
+            # Crop to specifications
             im = im.crop((crop_x, crop_y, crop_width, crop_height))
             im.save(name)
         else:
             self.browser.save_screenshot(name)
-        print("Success saving screenshot: %s" % name)
+        print(f"Success saving screenshot: {name}")
         return name
 
     def ClickOnAirplane(self, ident):
@@ -107,11 +158,9 @@ class Dump1090Display(AircraftDisplay):
         Returns the browser on success, None on fail.
         """
 
-        browser = webdriver.Firefox(options=options)
-        browser.set_window_size(aboveme_image_width, aboveme_image_height)
+        browser = create_firefox_driver()
 
-        print("Getting web page {}".format(self.url))
-        browser.set_page_load_timeout(15)
+        print(f"Getting web page {self.url}")
         browser.get(self.url)
 
         # Need to wait for the page to load
@@ -122,8 +171,8 @@ class Dump1090Display(AircraftDisplay):
             wait.until(EC.element_to_be_clickable((By.ID, "webinterface_link")))
         except seleniumexceptions.TimeoutException:
             util.error(
-                "Loading %s timed out.  Check that you're using the "
-                "correct driver in the .ini file." % (self.url,)
+                f"Loading {self.url} timed out. Check that you're using the "
+                "correct driver in the .ini file."
             )
             browser.save_screenshot("timeout.png")
             util.error("Saved screenshot at timeout.png")
@@ -160,9 +209,7 @@ class Dump1090Display(AircraftDisplay):
         clickOnAirplane()
         Clicks on the airplane with the name text, and then takes a screenshot
         """
-        browser = webdriver.Firefox(options=options)
-        browser.set_window_size(aboveme_image_width, aboveme_image_height)
-        browser.set_page_load_timeout(15)
+        browser = create_firefox_driver()
         self.browser = browser
 
         try:
@@ -175,18 +222,26 @@ class Dump1090Display(AircraftDisplay):
                 WebDriverWait(self.browser, request_timeout).until(
                     EC.presence_of_element_located((By.ID, "selected_icao"))
                 )
-            except Exception as err:
-                print("Exception: %s" % err)
+            except (
+                seleniumexceptions.TimeoutException,
+                seleniumexceptions.NoSuchElementException,
+            ) as err:
+                print(f"Exception: {err}")
             if self.browser:
                 time.sleep(wait_time)
                 self.screenshot("screenshot.png")
-                browser.close()
+                browser.quit()
             else:
                 print("Could not find browser")
-                return None
-        except Exception as err:
-            print("Exception: %s" % err)
-            return None
+                return
+        except (
+            seleniumexceptions.WebDriverException,
+            seleniumexceptions.TimeoutException,
+        ) as err:
+            print(f"Exception: {err}")
+            if browser:
+                browser.quit()
+            return
 
 
 class VRSDisplay(AircraftDisplay):
@@ -199,14 +254,9 @@ class VRSDisplay(AircraftDisplay):
         Returns the browser on success, None on fail.
         """
 
-        browser = webdriver.Firefox(
-            executable_path=driver_path,
-            options=options,
-        )
-        browser.set_window_size(aboveme_image_width, aboveme_image_height)
+        browser = create_firefox_driver()
 
-        print("Getting web page {}".format(self.url))
-        browser.set_page_load_timeout(15)
+        print(f"Getting web page {self.url}")
         browser.get(self.url)
 
         # Need to wait for the page to load
@@ -222,15 +272,18 @@ class VRSDisplay(AircraftDisplay):
         Clicks on the airplane with the name text, and then takes a screenshot
         """
         try:
-            aircraft = self.browser.find_element(By.XPATH, "//tr[@id='%s']" % text)
+            aircraft = self.browser.find_element(By.XPATH, f"//tr[@id='{text}']")
             aircraft.click()
             time.sleep(
                 0.5
             )  # if we don't wait a little bit the airplane icon isn't drawn.
-            show_on_map = self.browser.find_element_by_link_text("Show on map")
+            show_on_map = self.browser.find_element(By.LINK_TEXT, "Show on map")
             show_on_map.click()
             time.sleep(3.0)
             return self.screenshot("screenshot.png")
-        except Exception as e:
-            util.error("Unable to click on airplane: {}'".format(e))
+        except (
+            seleniumexceptions.NoSuchElementException,
+            seleniumexceptions.ElementNotInteractableException,
+        ) as e:
+            util.error(f"Unable to click on airplane: {e}'")
             return None

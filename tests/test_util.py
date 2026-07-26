@@ -2,8 +2,9 @@
 Tests for util.py - utility functions.
 """
 
-import sys
 import io
+import sys
+
 import util
 
 

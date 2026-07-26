@@ -5,6 +5,7 @@ These tests mock HTTP requests to avoid actual API calls.
 """
 
 from unittest.mock import Mock, patch
+
 import aircraftdata
 
 

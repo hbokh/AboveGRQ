@@ -6,16 +6,17 @@
 
 import os
 import sys
-import traceback
 import time
-from time import sleep
+import traceback
 from configparser import ConfigParser
 from string import Template
+from time import sleep
+
 from atproto import Client, models
 
+import aircraftdata
 import datasource
 import geomath
-import aircraftdata
 
 # Read the configuration file for this application.
 parser = ConfigParser()
@@ -56,7 +57,7 @@ def post_aircraft_update(a, havescreenshot):
         havescreenshot: True if a screenshot image is available.
     """
     # compile the template arguments
-    templateArgs = dict()
+    templateArgs = {}
     flight = a.flight or a.hex
     flight = flight.replace(" ", "")
     templateArgs["flight"] = flight
@@ -66,21 +67,21 @@ def post_aircraft_update(a, havescreenshot):
     templateArgs["plane"] = aircraftdata.plane(a.hex)
     templateArgs["oper"] = aircraftdata.oper(a.hex)
     templateArgs["route"] = aircraftdata.route(flight)
-    templateArgs["dist_mi"] = "%.1f" % a.distance
-    templateArgs["dist_km"] = "%.1f" % geomath.mi2km(a.distance)
-    templateArgs["dist_nm"] = "%.1f" % geomath.mi2nm(a.distance)
+    templateArgs["dist_mi"] = f"{a.distance:.1f}"
+    templateArgs["dist_km"] = f"{geomath.mi2km(a.distance):.1f}"
+    templateArgs["dist_nm"] = f"{geomath.mi2nm(a.distance):.1f}"
     templateArgs["alt_ft"] = a.altitude
-    templateArgs["alt_m"] = "%.1f" % geomath.ft2m(a.altitude)
-    templateArgs["el"] = "%.1f" % a.el
-    templateArgs["az"] = "%.1f" % a.az
+    templateArgs["alt_m"] = f"{geomath.ft2m(a.altitude):.1f}"
+    templateArgs["el"] = f"{a.el:.1f}"
+    templateArgs["az"] = f"{a.az:.1f}"
     templateArgs["heading"] = geomath.heading_str(a.track)
-    templateArgs["speed_mph"] = "%.1f" % a.speed
-    templateArgs["speed_kmph"] = "%.1f" % geomath.mi2km(a.speed)
-    templateArgs["speed_kts"] = "%.1f" % geomath.mi2nm(a.speed)
+    templateArgs["speed_mph"] = f"{a.speed:.1f}"
+    templateArgs["speed_kmph"] = f"{geomath.mi2km(a.speed):.1f}"
+    templateArgs["speed_kts"] = f"{geomath.mi2nm(a.speed):.1f}"
     templateArgs["time"] = a.time.strftime("%H:%M:%S")
     templateArgs["squawk"] = a.squawk
     templateArgs["vert_rate_ftpm"] = a.vert_rate
-    templateArgs["vert_rate_mpm"] = "%.1f" % geomath.ft2m(a.vert_rate)
+    templateArgs["vert_rate_mpm"] = f"{geomath.ft2m(a.vert_rate):.1f}"
     templateArgs["rssi"] = a.rssi
 
     tweet = Template(parser.get("tweet", "tweet_template")).substitute(templateArgs)
@@ -139,7 +140,6 @@ def post_aircraft_update(a, havescreenshot):
     utf8_text = post_text.encode("utf-8")
 
     # List of hashtags to include
-    hashtags = hashtags
 
     # Initialize an empty list to hold facets
     facets = []
@@ -185,7 +185,7 @@ def post_aircraft_update(a, havescreenshot):
 if __name__ == "__main__":
     lastReloadTime = time.time()
     display = datasource.get_map_source()
-    alarms = dict()  # dictonary of all aircraft that have triggered the alarm
+    alarms = {}  # dictonary of all aircraft that have triggered the alarm
     # Indexed by it's hex code, each entry contains a tuple of
     # the aircraft data at the closest position so far, and a
     # counter.  Once the airplane is out of the alarm zone,
@@ -207,9 +207,9 @@ if __name__ == "__main__":
             continue
         lastTime = fd.time
 
-        print("Now: {}".format(fd.time))
+        print(f"Now: {fd.time}")
 
-        current = dict()  # current aircraft inside alarm zone
+        current = {}  # current aircraft inside alarm zone
 
         # loop on all the aircarft in the receiver
         for a in fd.aircraft:
@@ -223,11 +223,11 @@ if __name__ == "__main__":
                 print(
                     "{}: {}mi, {}az, {}el, {}alt, {}dB, {}seen".format(
                         a.ident_desc(),
-                        "%.1f" % a.distance,
-                        "%.1f" % a.az,
-                        "%.1f" % a.el,
+                        f"{a.distance:.1f}",
+                        f"{a.az:.1f}",
+                        f"{a.el:.1f}",
                         a.altitude,
-                        "%0.1f" % a.rssi,
+                        f"{a.rssi:0.1f}",
                         "%.1f" % (a.seen or 0),
                     )
                 )
@@ -245,11 +245,11 @@ if __name__ == "__main__":
         for h, a in alarms.items():
             found = False
             # check to see if it's in the current set of aircraft
-            for h2, a2 in current.items():
+            for h2 in current:
                 if h2 == h:
                     print(
                         "{} not yet, dist, elv: {}, {}".format(
-                            h, "%.1f" % a[0].distance, "%.1f" % a[0].el
+                            h, f"{a[0].distance:.1f}", f"{a[0].el:.1f}"
                         )
                     )
                     found = True
@@ -261,7 +261,7 @@ if __name__ == "__main__":
                 else:
                     havescreenshot = False
                     if display is not None:
-                        print("Time to create screenshot of {}:".format(a[0]))
+                        print(f"Time to create screenshot of {a[0]}:")
                         hexcode = a[0].hex
                         hexcode = hexcode.replace(" ", "")
                         hexcode = hexcode.replace("~", "")
@@ -273,7 +273,7 @@ if __name__ == "__main__":
 
                     try:
                         post_aircraft_update(a[0], havescreenshot)
-                    except Exception:
+                    except ConnectionError, TimeoutError, ValueError, OSError:
                         print("Exception in post_aircraft_update():")
                         traceback.print_exc()
                     finishedalarms.append(a[0].hex)

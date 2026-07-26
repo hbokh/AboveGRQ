@@ -9,12 +9,14 @@ class Error(Exception):
 
 
 DRIVERS = {
-    "dump1090": dict(
-        data=flightdata.Dump1090DataParser, map=screenshot.Dump1090Display
-    ),
-    "virtualradarserver": dict(
-        data=flightdata.VRSDataParser, map=screenshot.VRSDisplay
-    ),
+    "dump1090": {
+        "data": flightdata.Dump1090DataParser,
+        "map": screenshot.Dump1090Display,
+    },
+    "virtualradarserver": {
+        "data": flightdata.VRSDataParser,
+        "map": screenshot.VRSDisplay,
+    },
 }
 
 

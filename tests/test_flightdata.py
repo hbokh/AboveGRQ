@@ -4,9 +4,10 @@ Tests for flightdata.py - flight data parsing and aircraft data structures.
 Uses mock aircraft data to avoid network dependencies.
 """
 
-from unittest.mock import patch, MagicMock
-from datetime import datetime
 import json
+from datetime import datetime
+from unittest.mock import MagicMock, patch
+
 import flightdata
 
 

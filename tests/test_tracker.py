@@ -4,9 +4,10 @@ Tests for tracker.py - main tracking loop and Bluesky posting.
 Uses mocked dependencies to avoid actual API calls and browser automation.
 """
 
-from unittest.mock import patch, MagicMock, mock_open
-import tracker
+from unittest.mock import MagicMock, mock_open, patch
+
 import flightdata
+import tracker
 
 
 class TestPostAircraftUpdate:

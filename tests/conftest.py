@@ -2,11 +2,12 @@
 Pytest configuration and shared fixtures for AboveGRQ tests.
 """
 
-import pytest
-from datetime import datetime
-from configparser import ConfigParser
-import shutil
 import os
+import shutil
+from configparser import ConfigParser
+from datetime import UTC, datetime
+
+import pytest
 
 
 def pytest_configure(config):
@@ -207,7 +208,7 @@ def sample_datetime():
     """
     Fixture providing a consistent datetime for testing.
     """
-    return datetime(2024, 1, 27, 14, 30, 0)
+    return datetime(2024, 1, 27, 14, 30, 0, tzinfo=UTC)
 
 
 @pytest.fixture

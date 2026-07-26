@@ -24,16 +24,16 @@
 # DEALINGS IN THE SOFTWARE.
 
 
-from urllib.request import urlopen
-from urllib.error import URLError
 import json
-from time import sleep
-import geomath
-import math
-from datetime import datetime
-from configparser import ConfigParser
-
 import logging
+import math
+from configparser import ConfigParser
+from datetime import UTC, datetime
+from time import sleep
+from urllib.error import URLError
+from urllib.request import urlopen
+
+import geomath
 
 logger = logging.getLogger(__name__)
 
@@ -58,16 +58,16 @@ class FlightData:
             self.req = urlopen(self.data_url, timeout=10)
             self.raw_data = self.req.read()
             self.json_data = json.loads(self.raw_data.decode())
-            self.time = datetime.fromtimestamp(self.parser.time(self.json_data))
+            self.time = datetime.fromtimestamp(self.parser.time(self.json_data), tz=UTC)
             self.aircraft = self.parser.aircraft_data(self.json_data, self.time)
-        except (URLError, TimeoutError) as e:
-            logger.error(f"Network error fetching flight data: {e}", exc_info=True)
+        except URLError, TimeoutError:
+            logger.exception("Network error fetching flight data")
             self.aircraft = []  # Return empty list instead of None
-        except json.JSONDecodeError as e:
-            logger.error(f"Invalid JSON from flight data source: {e}", exc_info=True)
+        except json.JSONDecodeError:
+            logger.exception("Invalid JSON from flight data source")
             self.aircraft = []
-        except Exception as e:
-            logger.error(f"Unexpected error refreshing flight data: {e}", exc_info=True)
+        except Exception:
+            logger.exception("Unexpected error refreshing flight data")
             self.aircraft = []
 
 
@@ -117,9 +117,7 @@ class AircraftData:
         self.time = time
 
     def __str__(self):
-        return "<{} {} dist={} el={}>".format(
-            self.__class__.__name__, self.ident_desc(), self.distance, self.el
-        )
+        return f"<{self.__class__.__name__} {self.ident_desc()} dist={self.distance} el={self.el}>"
 
     def ident_desc(self):
         idents = [self.hex, self.registration]
@@ -129,7 +127,7 @@ class AircraftData:
         return "/".join(idents)
 
 
-class AircraftDataParser(object):
+class AircraftDataParser:
     def __init__(self):
         pass
 
@@ -156,7 +154,7 @@ class VRSDataParser(AircraftDataParser):
         if "Spd" in a:
             speed = geomath.knots_to_mph(a["Spd"])
         if "PosTime" in a:
-            last_seen_time = datetime.fromtimestamp(a["PosTime"] / 1000.0)
+            last_seen_time = datetime.fromtimestamp(a["PosTime"] / 1000.0, tz=UTC)
             seen = (time - last_seen_time).total_seconds()
         else:
             seen = 0
@@ -205,7 +203,7 @@ class Dump1090DataParser(AircraftDataParser):
             else:
                 try:
                     alt = float(alt_raw)
-                except (TypeError, ValueError):
+                except TypeError, ValueError:
                     alt = 0.0
             if alt == "ground":
                 alt = 0
@@ -225,7 +223,7 @@ class Dump1090DataParser(AircraftDataParser):
                         el = math.degrees(math.atan(alt / (dist * 5280)))
                     else:
                         el = 0.0
-                except Exception:
+                except ValueError, KeyError, TypeError:
                     el = 0.0
             speed = 0
             if "speed" in a:
@@ -237,21 +235,21 @@ class Dump1090DataParser(AircraftDataParser):
 
             aircraftdata = AircraftData(
                 a["hex"].upper() if "hex" in a else None,
-                a["squawk"] if "squawk" in a else None,
-                a["flight"] if "flight" in a else None,
+                a.get("squawk", None),
+                a.get("flight", None),
                 None,
-                a["lat"] if "lat" in a else None,
-                a["lon"] if "lon" in a else None,
+                a.get("lat", None),
+                a.get("lon", None),
                 alt,
-                a["vert_rate"] if "vert_rate" in a else 0,
-                a["track"] if "track" in a else None,
+                a.get("vert_rate", 0),
+                a.get("track", None),
                 speed,
-                a["messages"] if "messages" in a else None,
-                a["seen"] if "seen" in a else None,
-                a["mlat"] if "mlat" in a else None,
-                a["nucp"] if "nucp" in a else None,
-                a["seen_pos"] if "seen_pos" in a else None,
-                a["rssi"] if "rssi" in a else None,
+                a.get("messages", None),
+                a.get("seen", None),
+                a.get("mlat", None),
+                a.get("nucp", None),
+                a.get("seen_pos", None),
+                a.get("rssi", None),
                 dist,
                 az,
                 el,
@@ -291,15 +289,15 @@ if __name__ == "__main__":
                 "| {:<7} | {:^8}| {:>5} | {:>5} | {:>4} | {:>5} | {:>5} | {:>+5} | {:>5} | {:>5} | {:>4} |".format(
                     a.hex,
                     a.flight,
-                    "%.1f" % a.distance,
-                    "%.1f" % a.az,
-                    "%.1f" % a.el,
+                    f"{a.distance:.1f}",
+                    f"{a.az:.1f}",
+                    f"{a.el:.1f}",
                     a.altitude,
-                    "%.1f" % a.speed,
+                    f"{a.speed:.1f}",
                     a.vert_rate,
-                    "%0.1f" % a.rssi,
+                    f"{a.rssi:0.1f}",
                     a.messages,
-                    "%.1f" % a.seen,
+                    f"{a.seen:.1f}",
                 )
             )
         sleep(0.5)
