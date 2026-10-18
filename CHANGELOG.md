@@ -1,5 +1,9 @@
 # Changelog
 
+## 20261018
+
+- Python 3.15 compatibility: upgrade Rust-backed dependencies (libipld, pydantic-core) to pyo3 0.28+
+
 ## 20260726
 
 - `screenshot.py`: updated options
