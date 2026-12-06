@@ -10,6 +10,18 @@
 # - DesiredCapabilities.FIREFOX is deprecated in Selenium 4.3.0+
 # - Fixed Nimbus experiment errors and PrivateBrowsingUtils errors (2026)
 
+import os
+
+for var in (
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "ALL_PROXY",
+    "http_proxy",
+    "https_proxy",
+    "all_proxy",
+):
+    os.environ.pop(var, None)
+
 import time
 from configparser import ConfigParser
 
@@ -63,6 +75,9 @@ options.set_preference("browser.privatebrowsing.autostart", False)
 # Suppress specific Firefox warnings and errors in automation
 options.set_preference("browser.tabs.remote.autostart", True)
 options.set_preference("browser.tabs.remote.autostart.2", True)
+
+# Firefox: no proxy
+options.set_preference("network.proxy.type", 0)
 
 # Check for Crop settings
 if parser.has_section("crop"):

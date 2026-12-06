@@ -4,4 +4,7 @@ dotenv_if_exists .env
 export BSKY_HANDLE="changeme.bsky.social"
 export BSKY_PASSWORD="secretPassword"
 
+export NO_PROXY="localhost,127.0.0.1,rpi.lan"
+export no_proxy="$NO_PROXY"
+
 source .venv/bin/activate
