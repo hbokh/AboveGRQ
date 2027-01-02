@@ -35,9 +35,9 @@ Now: 2026-01-26 18:52:43.700000
 
 ## Screenshot
 
-Obligatory screenshot, taken from [Ivory](https://tapbots.com/ivory/) for iOS:
+Obligatory screenshot:
 
-![IMG_0189](https://user-images.githubusercontent.com/519955/217902537-7371c254-55d5-4ccc-a179-db6b1c48c952.jpg)
+![IMG_0189](https://github.com/user-attachments/assets/88d2185d-bc54-4169-ae88-00e99c42a81b)
 
 ## Dependencies
 
